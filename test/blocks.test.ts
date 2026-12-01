@@ -143,6 +143,29 @@ test('loadTree: a discussion the page chunk leaves out is fetched, with its comm
   assert.equal(toMarkdown(store, ID), '# Root\n\n> **@Lu John** (1970-01-01T00:00:00.001Z):\n> Please check\n>\n> **@Helper** (1970-01-01T00:00:00.002Z):\n> hi @Anna\n');
 });
 
+test('loadTree: a thread whose anchor block was deleted is listed by the page as orphaned, and is fetched and written at the end of the page', async () => {
+  const api: Api = async (endpoint, body: any): Promise<ApiResponse> => {
+    if (endpoint === 'loadCachedPageChunkV2') {
+      const page = { id: ID, type: 'page', properties: { title: [['Root']] }, format: { orphaned_discussions: ['d9'] } };
+      return { recordMap: recordMap(page), cursors: [{ stack: [] }] };
+    }
+    const world: Record<string, Record<string, any>> = {
+      'discussion:d9': { id: 'd9', parent_id: 'gone', parent_table: 'block', resolved: true, comments: ['c9'] },
+      'comment:c9': { id: 'c9', alive: true, text: [['kept after delete']], created_by_id: 'u1', created_by_table: 'notion_user', created_time: 3 },
+      'notion_user:u1': { id: 'u1', name: 'Lu John' },
+    };
+    const out: Record<string, Record<string, any>> = {};
+    for (const key of body.requests.map((r: any) => `${r.pointer.table}:${r.pointer.id}`).filter((k: string) => world[k])) {
+      const [table, id] = key.split(/:(.*)/s);
+      (out[table!] ??= {})[id!] = { value: { value: world[key] } };
+    }
+    return { recordMap: out };
+  };
+  const store = await loadTree(api, ID);
+  assert.ok(store.discussions.d9, 'the orphaned thread is fetched');
+  assert.equal(toMarkdown(store, ID), '# Root\n\n> **@Lu John** (1970-01-01T00:00:00.003Z):\n> kept after delete\n>\n> _Thread resolved._\n');
+});
+
 /** One page that lists `discussions`; every syncRecordValues call goes to `sync`. */
 const pageWith = (discussions: string[] | undefined, sync: (body: any) => ApiResponse): Api => async (endpoint, body: any) => {
   if (endpoint !== 'loadCachedPageChunkV2') return sync(body);

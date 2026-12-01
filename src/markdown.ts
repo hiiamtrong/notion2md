@@ -124,7 +124,7 @@ export function toMarkdown(store: Doc, rootId: string, hrefOf: Href = pageUrl, a
     return lines;
   }
 
-  function threads(b: Block, indent: number): string[] {
+  function threads(b: Pick<Block, 'discussions'>, indent: number): string[] {
     const pad = '    '.repeat(indent);
     return (b.discussions ?? []).flatMap((did) => {
       const d = store.discussions?.[did];
@@ -228,7 +228,9 @@ export function toMarkdown(store: Doc, rootId: string, hrefOf: Href = pageUrl, a
     }
   }
 
-  const lines = [...block(blocks[rootId]!, 0, 0), ...threads(blocks[rootId]!, 0)];
+  const root = blocks[rootId]!;
+  const orphans = { discussions: root.format?.orphaned_discussions };
+  const lines = [...block(root, 0, 0), ...threads(root, 0), ...threads(orphans, 0)];
   const out: string[] = [];
   const cover = assetHref?.(rootId);
   if (cover) out.push(`![](${cover})`, '');

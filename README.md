@@ -250,7 +250,7 @@ Everything that can be checked up front (depth, timeout, URL host, output folder
 - Only the first view of a database is read, without filters, so all rows come back. A database with two views produces two index files listing the same rows. A database is cut at 5000 rows.
 - Row fields are exported as text. People appear as `@Name` (a user group as `@group`, its name cannot be read), relations as links, and `Created time`, `Last edited time`, `Created by` and `Last edited by` are written from the row itself. Formula columns are not exported: Notion computes them in the browser and stores no value.
 - Link previews of other services (a GitHub pull request) become `[title](url)`. Columns are flattened into the page, so their side by side layout is lost.
-- Comments are exported as text. Reactions are not exported, and deleted comments are dropped.
+- Comments are exported as text. Reactions are not exported, and deleted comments are dropped. A thread whose anchor block was deleted is still exported, at the end of its page, since Notion keeps it in the Discussions panel.
 - Images and attached files are only usable offline with `--assets`. Without it an image links to `notion.so/image/...` (needs the session) and a file keeps its `attachment:` source, which nothing outside Notion opens.
 - Crawling a large workspace takes minutes, see [Cost and limits](#cost-and-limits).
 - Linux and Windows are untested.

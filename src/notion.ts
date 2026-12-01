@@ -229,7 +229,8 @@ async function resolveMentions(api: Api, store: Store): Promise<void> {
 async function resolveDiscussions(api: Api, store: Store): Promise<void> {
   if (!store.spaceId) return;
   const threads = new Set<string>();
-  for (const b of Object.values(store.blocks)) for (const d of b.discussions ?? []) if (!store.discussions[d]) threads.add(d);
+  // A page lists threads whose anchor block was deleted only in format.orphaned_discussions; Notion still shows them.
+  for (const b of Object.values(store.blocks)) for (const d of [...(b.discussions ?? []), ...(b.format?.orphaned_discussions ?? [])]) if (!store.discussions[d]) threads.add(d);
   await sync(api, store, 'discussion', [...threads]);
   const replies = new Set<string>();
   for (const d of Object.values(store.discussions)) for (const c of d.comments ?? []) if (!store.comments[c]) replies.add(c);
