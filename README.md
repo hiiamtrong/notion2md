@@ -65,6 +65,7 @@ A bare 32 character page id works in place of the URL.
 ```
 notion2md <url|page-id> [options]
 notion2md find <database-url|id> --where "Name=value" [--where ...] [--limit 20] [--json]
+notion2md blocks <url|page-id> [--json] [--depth <n>]
 notion2md profiles [--json]
 ```
 
@@ -104,6 +105,20 @@ notion2md find "$TASKS_DB" -p 70 --where "Task ID=6660"
 It prints `<url>` and `<title>` per row, separated by a tab, so `notion2md $(... | cut -f1)` opens the row. `--where` can be repeated and every one must match. Text and title match part of the text, numbers (including auto-increment ids like a task id) need the same number, and select, multi_select and status need one of their options, ignoring case. Date, person, relation and checkbox properties are refused instead of quietly matching nothing. Notion does the filtering, so a database of any size answers in one request.
 
 The option list comes from the database schema: a misspelled property name or option fails with the valid ones in the error, rather than printing no rows. When more rows match than `--limit`, a warning on stderr says so, and `--json` reports `hasMore`.
+
+## Block ids
+
+`md2notion edit` needs `page-url#<block-id>`. `blocks` prints the ids, so no "Copy link" click in Notion is needed:
+
+```bash
+notion2md blocks "$PAGE" -p 70
+# 3f2a9c1e-5b7d-4e08-9a41-6c0d2e8b7f13    sub_header      Acceptance criteria
+# 8b1d4e72-0c3a-4f55-b6e9-2a7f91d0c4a8    bulleted_list   The endpoint returns `404` when the user is unknown
+```
+
+One line per block, tab separated: the dashed block id, the Notion block type (`text`, `sub_header`, `bulleted_list`, `to_do`, `code`, ...) and the block's text on one line. The text is written as Markdown (code, links, mentions), tabs and newlines become a space, and a text over 200 characters is cut and ends in `...`. Blocks come in document order, each block's children right after it. A table row shows its cells joined by ` | `, an image or file shows its caption, and a synced copy lists the blocks of the original. A database is refused with `BAD_INPUT` as soon as its page is fetched, before any row is: pass a page, or a row of the database (`find` lists the rows). Read only.
+
+`--depth`, `--max-pages` and `--concurrency` mean the same as for a dump: with `0` (default) only the page body is read. With more, the pages it follows are fetched too, but only the pages nested inside the page are listed, each under its own block. Pages it only links to or mentions are fetched and not listed, so keep the depth low. A crawl that stops early, on a timeout, the page limit, Ctrl-C or an error, still prints the blocks it read; an error also exits 1. `--timeout`, `-p`, `--channel` and `--user-data-dir` work as in the other commands.
 
 ## Crawling
 
@@ -215,6 +230,14 @@ Same fields, except `markdown` is replaced by `out` (absolute folder path), each
 {"ok":true,"id":"<database id>","title":"Tasks","url":"https://www.notion.so/<database id>","profile":"Profile 70","limit":20,"hasMore":false,"rows":[{"id":"4159…","title":"[Campaign] Generic bet / settle API","url":"https://www.notion.so/4159…"}]}
 ```
 
+### `--json`, blocks
+
+```json
+{"ok":true,"id":"<page id>","title":"Knowledge Map","url":"https://www.notion.so/<page id>","profile":"Profile 70","truncated":null,"blocks":[{"id":"3f2a9c1e-5b7d-4e08-9a41-6c0d2e8b7f13","type":"sub_header","text":"Acceptance criteria","depth":0}]}
+```
+
+`depth` is 0 for a block directly on the page, 1 for its children, and so on. Unlike the plain output, `text` is never cut. `truncated` is `null`, `"timeout"`, `"interrupted"`, `"max-pages"` or `"error"`: a crawl that stopped early still prints what it has, so check this field before trusting that every block is listed. On `"error"` the run exits 1.
+
 ### Errors
 
 With `--json`, a failure prints `{"ok":false,"error":{"code","message","hint"}}` on stdout. The same information is printed on stderr as `error[CODE]: message` followed by `hint: ...`.
@@ -269,6 +292,7 @@ The tests run against a fake Notion workspace, so they need no network and no Ch
 bin/notion2md.ts   CLI entry: arguments, browser lifecycle, progress, output
 src/notion.ts      parsing, API calls, crawl, rate limit pacing
 src/markdown.ts    block tree to Markdown
+src/blocks.ts      block tree to the id rows printed by `blocks`
 src/tree.ts        folder layout and file writing
 src/chrome.ts      profile discovery and the cookie copy
 src/types.ts       shapes of the Notion API responses used here

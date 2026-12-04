@@ -23,7 +23,7 @@ function external(b: Block | undefined): { title: string; uri: string } | undefi
   return { title: typeof title === 'string' && title ? title : uri, uri };
 }
 
-function inlineText(runs: RichText | undefined, store: Doc, href: Href = pageUrl): string {
+export function inlineText(runs: RichText | undefined, store: Doc, href: Href = pageUrl): string {
   return (runs ?? []).map(([text, decos = []]) => {
     let s = text;
     let bold = false;

@@ -26,6 +26,14 @@ test('bad usage exits 2 with a code on stderr and nothing on stdout', () => {
     [[ID, '--timeout', 'abc'], 'BAD_INPUT'],
     [[ID, '--timeout', '0'], 'BAD_INPUT'],
     [[`https://attacker.example/x-${ID}`], 'BAD_INPUT'],
+    [['blocks'], 'BAD_INPUT'],
+    [['blocks', 'hello'], 'BAD_INPUT'],
+    [['blocks', ID, 'extra'], 'BAD_INPUT'],
+    [['blocks', ID, '-d', 'x'], 'BAD_INPUT'],
+    [['blocks', ID, '--timeout', '0'], 'BAD_INPUT'],
+    [['blocks', ID, '--max-pages', '0'], 'BAD_INPUT'],
+    [['blocks', ID, '--concurrency', '0'], 'BAD_INPUT'],
+    [['blocks', `https://attacker.example/x-${ID}`], 'BAD_INPUT'],
     [['find'], 'BAD_INPUT'],
     [['find', ID], 'BAD_INPUT'],
     [['find', ID, '--where', '6660'], 'BAD_INPUT'],
@@ -58,10 +66,17 @@ test('a valid request with an unusable Chrome dir exits 3, which also proves val
   assert.match(r.stderr, /^error\[PROFILE_NOT_FOUND\]/);
 });
 
+test('blocks with an unusable Chrome dir exits 3, and --json reports it as JSON on stdout', () => {
+  const r = run('blocks', ID, '-p', '70', '--json');
+  assert.equal(r.status, 3);
+  assert.match(r.stderr, /^error\[PROFILE_NOT_FOUND\]/);
+  assert.equal(JSON.parse(r.stdout).ok, false);
+});
+
 test('--help exits 0 and documents every exit code and the folder layout', () => {
   const r = run('--help');
   assert.equal(r.status, 0);
-  for (const word of ['EXIT CODES', 'FOLDER OUTPUT', '--progress', '--depth', 'find', '--where']) assert.ok(r.stdout.includes(word), word);
+  for (const word of ['EXIT CODES', 'FOLDER OUTPUT', '--progress', '--depth', 'find', '--where', 'blocks']) assert.ok(r.stdout.includes(word), word);
 });
 
 test.after(() => rmSync(scratch, { recursive: true, force: true }));
